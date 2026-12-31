@@ -2,6 +2,16 @@
 
 Kool generic chart, you can deploy pretty much anything using this little guy.
 
+### Quoted values (1.10.1)
+
+Every value is quoted or escaped where a template prints it, so text with a colon,
+a `#`, a quote or a line break stays one value. Values that already worked render the
+same objects as in 1.10.0, `"80"` as the number 80 included: upgrading restarts no
+pods. Two things that did not work now do:
+
+- a `secrets` or `configMaps` key YAML reads as a boolean (`Y`, `NO`, `on`) keeps its name;
+- a `configMaps[].data` value may have several lines (`files` still works too).
+
 ### Peer discovery (1.9.3)
 
 `services.<name>.publishNotReadyAddresses` optionally sets the Kubernetes Service

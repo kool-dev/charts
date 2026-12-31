@@ -6,58 +6,58 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   {{- if $job.fullName }}
-  name: {{ $job.fullName }}
+  name: {{ include "generic.scalar" $job.fullName }}
   {{- else }}
-  name: "{{ $fullName }}-{{ $job.name | default $jobName }}"
+  name: {{ include "generic.quoted" (list $fullName "-" ($job.name | default $jobName)) }}
   {{- end }}
   labels:
     {{ include "generic.labels" $ | nindent 4 }}
     {{- with $job.labels }}
-    {{ toYaml . | nindent 4 }}
+    {{ include "generic.yaml" . | nindent 4 }}
     {{- end }}
   annotations:
     {{- with .annotations }}
-    {{ toYaml . | indent 4 }}
+    {{ include "generic.yaml" . | indent 4 }}
     {{- end }}
     {{- with $job.hook }}
-    "helm.sh/hook": {{ . }}
+    "helm.sh/hook": {{ include "generic.scalar" . }}
     {{- end }}
     {{- with $job.hookWeight }}
     "helm.sh/hook-weight": {{ . | quote }}
     {{- end }}
     {{- with $job.hookDeletePolicy }}
-    "helm.sh/hook-delete-policy": {{ . }} # hook-succeeded
+    "helm.sh/hook-delete-policy": {{ include "generic.scalar" . }} # hook-succeeded
     {{- end }}
 spec:
   {{- with $job.backoffLimit }}
-  backoffLimit: {{ . }}
+  backoffLimit: {{ include "generic.scalar" . }}
   {{- end }}
   template:
     metadata:
       {{- if $job.fullName }}
-      name: {{ $job.fullName }}
+      name: {{ include "generic.scalar" $job.fullName }}
       {{- else }}
-      name: "{{ $fullName }}-{{ $job.name | default $jobName }}"
+      name: {{ include "generic.quoted" (list $fullName "-" ($job.name | default $jobName)) }}
       {{- end }}
       labels: {{ include "generic.labels" $ | nindent 8 }}
     spec:
       {{- if hasKey $.Values "enableServiceLinks" }}
-      enableServiceLinks: {{ $.Values.enableServiceLinks }}
+      enableServiceLinks: {{ include "generic.scalar" $.Values.enableServiceLinks }}
       {{- end }}
       {{- with $.Values.imagePullSecrets }}
-      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      imagePullSecrets: {{ include "generic.yaml" . | nindent 8 }}
       {{- end }}
-      serviceAccountName: {{ include "generic.serviceAccountName" $ }}
+      serviceAccountName: {{ include "generic.scalar" (include "generic.serviceAccountName" $) }}
       {{- with $.Values.securityContext }}
-      securityContext: {{ toYaml . | nindent 8 }}
+      securityContext: {{ include "generic.yaml" . | nindent 8 }}
       {{- end }}
       {{- with $job.restartPolicy }}
-      restartPolicy: {{ . }}
+      restartPolicy: {{ include "generic.scalar" . }}
       {{- end }}
       containers:
-        - name: {{ $job.name | default $jobName }}
-          image: "{{ $job.image.repository }}:{{ $job.image.tag }}"
-          imagePullPolicy: {{ $job.image.pullPolicy | default "Always" }}
+        - name: {{ include "generic.scalar" ($job.name | default $jobName) }}
+          image: {{ include "generic.quoted" (list $job.image.repository ":" $job.image.tag) }}
+          imagePullPolicy: {{ include "generic.scalar" ($job.image.pullPolicy | default "Always") }}
           {{- with $job.command }}
           command: {{ . | toJson }}
           {{- end }}
@@ -65,10 +65,10 @@ spec:
           args: {{ . | toJson }}
           {{- end }}
           {{- with $job.securityContext }}
-          securityContext: {{ toYaml . | nindent 12 }}
+          securityContext: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
           {{- with $job.env }}
-          env: {{ toYaml . | nindent 12 }}
+          env: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
           {{- with $job.envFrom }}
           envFrom:
@@ -76,68 +76,68 @@ spec:
             {{- if $envFrom.secretRef }}
             - secretRef:
                 {{- if $envFrom.secretRef.fullName }}
-                name: {{ $envFrom.secretRef.fullName }}
+                name: {{ include "generic.scalar" $envFrom.secretRef.fullName }}
                 {{- else }}
-                name: "{{ $fullName }}-{{ $envFrom.secretRef.name }}"
+                name: {{ include "generic.quoted" (list $fullName "-" $envFrom.secretRef.name) }}
                 {{- end }}
             {{- else if $envFrom.configMapRef }}
             - configMapRef:
                 {{- if $envFrom.configMapRef.fullName }}
-                name: {{ $envFrom.configMapRef.fullName }}
+                name: {{ include "generic.scalar" $envFrom.configMapRef.fullName }}
                 {{- else }}
-                name: "{{ $fullName }}-{{ $envFrom.configMapRef.name }}"
+                name: {{ include "generic.quoted" (list $fullName "-" $envFrom.configMapRef.name) }}
                 {{- end }}
             {{- else }}
-            - {{ toYaml . | indent 14 }}
+            - {{ include "generic.yaml" . | indent 14 }}
             {{- end }}
             {{- end }}
           {{- end }}
           {{- with $job.volumeMounts }}
-          volumeMounts: {{ toYaml . | nindent 12 }}
+          volumeMounts: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
           {{- with $job.resources }}
-          resources: {{ toYaml . | nindent 12 }}
+          resources: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
       {{- with $.Values.volumes }}
       volumes:
         {{- range $volume := . }}
-        - name: {{ .name | default "default" }}
+        - name: {{ include "generic.scalar" (.name | default "default") }}
           {{- if $volume.configMap }}
           configMap:
             {{- if $volume.configMap.fullName }}
-            name: {{ $volume.configMap.fullName }}
+            name: {{ include "generic.scalar" $volume.configMap.fullName }}
             {{- else }}
-            name: "{{ $fullName }}-{{ $volume.configMap.name }}"
+            name: {{ include "generic.quoted" (list $fullName "-" $volume.configMap.name) }}
             {{- end }}
           {{- else if $volume.persistentVolumeClaim }}
           persistentVolumeClaim:
             {{- if $volume.persistentVolumeClaim.fullClaimName }}
-            claimName: {{ $volume.persistentVolumeClaim.fullClaimName }}
+            claimName: {{ include "generic.scalar" $volume.persistentVolumeClaim.fullClaimName }}
             {{- else }}
-            claimName: "{{ $fullName }}-{{ $volume.persistentVolumeClaim.claimName }}"
+            claimName: {{ include "generic.quoted" (list $fullName "-" $volume.persistentVolumeClaim.claimName) }}
             {{- end }}
           {{- else if $volume.secret }}
           secret:
             {{- if $volume.secret.fullSecretName }}
-            secretName: {{ $volume.secret.fullSecretName }}
+            secretName: {{ include "generic.scalar" $volume.secret.fullSecretName }}
             {{- else }}
-            secretName: "{{ $fullName }}-{{ $volume.secret.secretName }}"
+            secretName: {{ include "generic.quoted" (list $fullName "-" $volume.secret.secretName) }}
             {{- end }}
           {{- else if $volume.hostPath }}
-          hostPath: {{ toYaml .hostPath | nindent 12 }}
+          hostPath: {{ include "generic.yaml" .hostPath | nindent 12 }}
           {{- else }}
-{{ toYaml . | indent 10 }}
+{{ include "generic.yaml" . | indent 10 }}
           {{- end }}
         {{- end }}
       {{- end }}
       {{- with $job.nodeSelector | default $.Values.nodeSelector }}
-      nodeSelector: {{ toYaml . | nindent 12 }}
+      nodeSelector: {{ include "generic.yaml" . | nindent 12 }}
       {{- end }}
       {{- with $job.affinity | default $.Values.affinity }}
-      affinity: {{ toYaml . | nindent 12 }}
+      affinity: {{ include "generic.yaml" . | nindent 12 }}
       {{- end }}
       {{- with $job.tolerations | default $.Values.tolerations }}
-      tolerations: {{ toYaml . | nindent 12 }}
+      tolerations: {{ include "generic.yaml" . | nindent 12 }}
       {{- end }}
 ---
 {{- end }}

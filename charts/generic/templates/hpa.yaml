@@ -2,18 +2,18 @@
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: {{ include "generic.fullname" . }}
+  name: {{ include "generic.scalar" (include "generic.fullname" .) }}
   labels: {{ include "generic.labels" . | nindent 4 }}
   {{- with .annotations }}
-  annotations: {{ toYaml . | nindent 4 }}
+  annotations: {{ include "generic.yaml" . | nindent 4 }}
   {{- end }}
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: {{ include "generic.fullname" . }}
-  minReplicas: {{ .Values.autoscaling.minReplicas }}
-  maxReplicas: {{ .Values.autoscaling.maxReplicas }}
+    name: {{ include "generic.scalar" (include "generic.fullname" .) }}
+  minReplicas: {{ include "generic.scalar" .Values.autoscaling.minReplicas }}
+  maxReplicas: {{ include "generic.scalar" .Values.autoscaling.maxReplicas }}
   metrics:
   {{- if .Values.autoscaling.targetCPUUtilizationPercentage }}
     - type: Resource
@@ -21,7 +21,7 @@ spec:
         name: cpu
         target:
           type: Utilization
-          averageUtilization: {{ .Values.autoscaling.targetCPUUtilizationPercentage }}
+          averageUtilization: {{ include "generic.scalar" .Values.autoscaling.targetCPUUtilizationPercentage }}
   {{- end }}
   {{- if .Values.autoscaling.targetMemoryUtilizationPercentage }}
     - type: Resource
@@ -29,6 +29,6 @@ spec:
         name: memory
         target:
           type: Utilization
-          averageUtilization: {{ .Values.autoscaling.targetMemoryUtilizationPercentage }}
+          averageUtilization: {{ include "generic.scalar" .Values.autoscaling.targetMemoryUtilizationPercentage }}
   {{- end }}
 {{- end }}

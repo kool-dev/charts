@@ -6,49 +6,49 @@ apiVersion: batch/v1
 kind: CronJob
 metadata:
   {{- if $cronjob.fullName }}
-  name: {{ $cronjob.fullName }}
+  name: {{ include "generic.scalar" $cronjob.fullName }}
   {{- else }}
-  name: "{{ $fullName }}-{{ $cronjob.name | default $cronjobName }}"
+  name: {{ include "generic.quoted" (list $fullName "-" ($cronjob.name | default $cronjobName)) }}
   {{- end }}
   labels:
     {{ include "generic.labels" $ | nindent 4 }}
     {{- with $cronjob.labels }}
-    {{ toYaml . | nindent 4 }}
+    {{ include "generic.yaml" . | nindent 4 }}
     {{- end }}
   {{- with .annotations }}
-  annotations: {{ toYaml . | nindent 4 }}
+  annotations: {{ include "generic.yaml" . | nindent 4 }}
   {{- end }}
 spec:
   {{- with $cronjob.concurrencyPolicy }}
-  concurrencyPolicy: {{ . }}
+  concurrencyPolicy: {{ include "generic.scalar" . }}
   {{- end }}
   schedule: {{ $cronjob.schedule | quote }}
   jobTemplate:
     spec:
       {{- with $cronjob.backoffLimit }}
-      backoffLimit: {{ . }}
+      backoffLimit: {{ include "generic.scalar" . }}
       {{- end }}
       template:
         metadata:
           labels: {{ include "generic.labels" $ | nindent 12 }}
         spec:
           {{- if hasKey $.Values "enableServiceLinks" }}
-          enableServiceLinks: {{ $.Values.enableServiceLinks }}
+          enableServiceLinks: {{ include "generic.scalar" $.Values.enableServiceLinks }}
           {{- end }}
           {{- with $.Values.imagePullSecrets }}
-          imagePullSecrets: {{ toYaml . | nindent 12 }}
+          imagePullSecrets: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
-          serviceAccountName: {{ include "generic.serviceAccountName" $ }}
+          serviceAccountName: {{ include "generic.scalar" (include "generic.serviceAccountName" $) }}
           {{- with $.Values.securityContext }}
-          securityContext: {{ toYaml . | nindent 12 }}
+          securityContext: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
           {{- with $cronjob.restartPolicy }}
-          restartPolicy: {{ . }}
+          restartPolicy: {{ include "generic.scalar" . }}
           {{- end }}
           containers:
-            - name: {{ $cronjob.name | default $cronjobName }}
-              image: "{{ $cronjob.image.repository }}:{{ $cronjob.image.tag }}"
-              imagePullPolicy: {{ $cronjob.image.pullPolicy | default "Always" }}
+            - name: {{ include "generic.scalar" ($cronjob.name | default $cronjobName) }}
+              image: {{ include "generic.quoted" (list $cronjob.image.repository ":" $cronjob.image.tag) }}
+              imagePullPolicy: {{ include "generic.scalar" ($cronjob.image.pullPolicy | default "Always") }}
               {{- with $cronjob.command }}
               command: {{ . | toJson }}
               {{- end }}
@@ -56,10 +56,10 @@ spec:
               args: {{ . | toJson }}
               {{- end }}
               {{- with $cronjob.securityContext }}
-              securityContext: {{ toYaml . | nindent 16 }}
+              securityContext: {{ include "generic.yaml" . | nindent 16 }}
               {{- end }}
               {{- with $cronjob.env }}
-              env: {{ toYaml . | nindent 16 }}
+              env: {{ include "generic.yaml" . | nindent 16 }}
               {{- end }}
               {{- with $cronjob.envFrom }}
               envFrom:
@@ -67,68 +67,68 @@ spec:
                 {{- if $envFrom.secretRef }}
                 - secretRef:
                     {{- if $envFrom.secretRef.fullName }}
-                    name: {{ $envFrom.secretRef.fullName }}
+                    name: {{ include "generic.scalar" $envFrom.secretRef.fullName }}
                     {{- else }}
-                    name: "{{ $fullName }}-{{ $envFrom.secretRef.name }}"
+                    name: {{ include "generic.quoted" (list $fullName "-" $envFrom.secretRef.name) }}
                     {{- end }}
                 {{- else if $envFrom.configMapRef }}
                 - configMapRef:
                     {{- if $envFrom.configMapRef.fullName }}
-                    name: {{ $envFrom.configMapRef.fullName }}
+                    name: {{ include "generic.scalar" $envFrom.configMapRef.fullName }}
                     {{- else }}
-                    name: "{{ $fullName }}-{{ $envFrom.configMapRef.name }}"
+                    name: {{ include "generic.quoted" (list $fullName "-" $envFrom.configMapRef.name) }}
                     {{- end }}
                 {{- else }}
-                - {{ toYaml . | indent 18 }}
+                - {{ include "generic.yaml" . | indent 18 }}
                 {{- end }}
                 {{- end }}
               {{- end }}
               {{- with $cronjob.volumeMounts }}
-              volumeMounts: {{ toYaml . | nindent 16 }}
+              volumeMounts: {{ include "generic.yaml" . | nindent 16 }}
               {{- end }}
               {{- with $cronjob.resources }}
-              resources: {{ toYaml . | nindent 16 }}
+              resources: {{ include "generic.yaml" . | nindent 16 }}
               {{- end }}
           {{- with $.Values.volumes }}
           volumes:
             {{- range $volume := . }}
-            - name: {{ .name | default "default" }}
+            - name: {{ include "generic.scalar" (.name | default "default") }}
               {{- if $volume.configMap }}
               configMap:
                 {{- if $volume.configMap.fullName }}
-                name: {{ $volume.configMap.fullName }}
+                name: {{ include "generic.scalar" $volume.configMap.fullName }}
                 {{- else }}
-                name: "{{ $fullName }}-{{ $volume.configMap.name }}"
+                name: {{ include "generic.quoted" (list $fullName "-" $volume.configMap.name) }}
                 {{- end }}
               {{- else if $volume.persistentVolumeClaim }}
               persistentVolumeClaim:
                 {{- if $volume.persistentVolumeClaim.fullClaimName }}
-                claimName: {{ $volume.persistentVolumeClaim.fullClaimName }}
+                claimName: {{ include "generic.scalar" $volume.persistentVolumeClaim.fullClaimName }}
                 {{- else }}
-                claimName: "{{ $fullName }}-{{ $volume.persistentVolumeClaim.claimName }}"
+                claimName: {{ include "generic.quoted" (list $fullName "-" $volume.persistentVolumeClaim.claimName) }}
                 {{- end }}
               {{- else if $volume.secret }}
               secret:
                 {{- if $volume.secret.fullSecretName }}
-                secretName: {{ $volume.secret.fullSecretName }}
+                secretName: {{ include "generic.scalar" $volume.secret.fullSecretName }}
                 {{- else }}
-                secretName: "{{ $fullName }}-{{ $volume.secret.secretName }}"
+                secretName: {{ include "generic.quoted" (list $fullName "-" $volume.secret.secretName) }}
                 {{- end }}
               {{- else if $volume.hostPath }}
-              hostPath: {{ toYaml .hostPath | nindent 16 }}
+              hostPath: {{ include "generic.yaml" .hostPath | nindent 16 }}
               {{- else }}
-{{ toYaml . | indent 14 }}
+{{ include "generic.yaml" . | indent 14 }}
               {{- end }}
             {{- end }}
           {{- end }}
           {{- with $cronjob.nodeSelector | default $.Values.nodeSelector }}
-          nodeSelector: {{ toYaml . | nindent 12 }}
+          nodeSelector: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
           {{- with $cronjob.affinity | default $.Values.affinity }}
-          affinity: {{ toYaml . | nindent 12 }}
+          affinity: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
           {{- with $cronjob.tolerations | default $.Values.tolerations }}
-          tolerations: {{ toYaml . | nindent 12 }}
+          tolerations: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
 ---
 {{- end }}
