@@ -71,14 +71,17 @@ Create the name of the service account to use
 
 {{/*
 One value (text, number or boolean) as a YAML scalar. It reads as it would
-written as is: 80 and "80" are the number 80, "1Gi" is text. What would not
-read as one value (a line break, "a: b") is quoted, so it stays text.
+written as is: 80 and "80" are the number 80, "1Gi" is text, and " # ..." is a
+comment. What would not read as one value (a line break, "a: b") is quoted, so
+it stays text.
 */}}
 {{- define "generic.scalar" -}}
 {{- if not (kindIs "invalid" .) -}}
 {{- $text := toString . | trim -}}
 {{- $value := dict -}}
-{{- if not (regexMatch "[\\n\\r\\x{85}\\x{2028}\\x{2029}]" $text) -}}
+{{- if regexMatch "[\\n\\r\\x{85}\\x{2028}\\x{2029}]" $text -}}
+{{- $text = toString . -}}
+{{- else -}}
 {{- $value = fromYaml (printf "value: %s" $text) -}}
 {{- end -}}
 {{- if or (not (hasKey $value "value")) (kindIs "string" $value.value) (kindIs "map" $value.value) (kindIs "slice" $value.value) -}}
@@ -105,12 +108,21 @@ A list of values, joined and quoted: (list "nginx" ":" "1.27") is "nginx:1.27".
 {{/*
 toYaml, for a map or a list. toYaml writes text of several lines as a block,
 where U+2028 and U+2029 end a line too, but "indent" does not indent what
-follows them. JSON, which is YAML, escapes both.
+follows them. JSON, which is YAML, escapes both. A map keeps one line per key,
+since some templates print it after other keys.
 */}}
 {{- define "generic.yaml" -}}
 {{- $yaml := toYaml . -}}
 {{- if regexMatch "[\\x{2028}\\x{2029}]" $yaml -}}
+{{- if kindIs "map" . -}}
+{{- $lines := list -}}
+{{- range $key, $value := . -}}
+{{- $lines = append $lines (printf "%s: %s" (toJson $key) (toJson $value)) -}}
+{{- end -}}
+{{- $lines | join "\n" | replace "\u0085" "\\u0085" -}}
+{{- else -}}
 {{- toJson . | replace "\u0085" "\\u0085" -}}
+{{- end -}}
 {{- else -}}
 {{- $yaml -}}
 {{- end -}}

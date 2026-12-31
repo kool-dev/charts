@@ -270,7 +270,7 @@ class GenericLifecycleTest(unittest.TestCase):
 class GenericQuotingTest(unittest.TestCase):
     """A value stays one value, whatever text it holds."""
 
-    TEXTS = ("a: b", "a#b", 'a "b" \\n', "{{ .Values }}", "{a: b}", "- a", "one\ntwo: 2", "one\n---\ntwo: 2",
+    TEXTS = ("a: b", "a#b", 'a "b" \\n', "{{ .Values }}", "{a: b}", "- a", "one\ntwo: 2", "one\n  two\n", "one\n---\ntwo: 2",
              "one\u2028two: 2", "one\n\u2028          two: 2", "one\n\u2029          two: 2", "x" * 300)
 
     def values(self, text="text"):
@@ -299,7 +299,6 @@ class GenericQuotingTest(unittest.TestCase):
                 return [replaced(item, text) for item in value]
             if value == "dGV4dA==":
                 return base64.b64encode(text.encode()).decode()
-            # The "|" block of configMaps[].files ends with a line break.
             return text + value[4:] if isinstance(value, str) and value.startswith("text") else (
                 value[:-4] + text if isinstance(value, str) and value.endswith(("-text", ":text")) else value)
 
@@ -307,10 +306,28 @@ class GenericQuotingTest(unittest.TestCase):
             with self.subTest(text=text[:40]):
                 documents = render(self.values(text))
                 wanted = replaced(expected, text)
+                # The "|" block of configMaps[].files ends with one line break.
                 for doc in documents + wanted:
                     if doc["kind"] == "ConfigMap":
                         doc["data"]["file"] = doc["data"]["file"].rstrip("\n")
                 self.assertEqual(documents, wanted)
+
+    def test_maps_printed_after_other_keys(self):
+        text = "one\n\u2028two: 2"
+        container = dict(CONTAINER, labels={"a": text, "b": "c"}, annotations={"a": text},
+                         restartPolicy="Never")
+        documents = render({
+            "rollme": True, "annotations": {"a": text, "b": "c"}, "containers": {"default": CONTAINER},
+            "jobs": {"job": container}, "cronjobs": {"cron": dict(container, schedule="@daily")},
+            "volumes": [{"name": "info", "downwardAPI": {"items": [{"path": text}]}}],
+        })
+        by_kind = {doc["kind"]: doc for doc in documents}
+        pod = by_kind["Deployment"]["spec"]["template"]
+        self.assertEqual((pod["metadata"]["annotations"]["a"], pod["metadata"]["annotations"]["b"]), (text, "c"))
+        self.assertEqual(pod["spec"]["volumes"], [{"name": "info", "downwardAPI": {"items": [{"path": text}]}}])
+        self.assertEqual(by_kind["Job"]["metadata"]["annotations"], {"a": text})
+        for kind in ("Job", "CronJob"):
+            self.assertEqual((by_kind[kind]["metadata"]["labels"]["a"], by_kind[kind]["metadata"]["labels"]["b"]), (text, "c"))
 
     def test_values_keep_their_type(self):
         values = self.values()
@@ -327,10 +344,10 @@ class GenericQuotingTest(unittest.TestCase):
 
     def test_keys_keep_their_name(self):
         values = {"containers": {"default": CONTAINER}, "secrets": [{"data": {"yes": "1", "NO": "2"}}],
-                  "configMaps": [{"data": {"on": "a"}}]}
+                  "configMaps": [{"data": {"on": "  a\nb\n"}}]}
         data = {doc["kind"]: doc.get("data") for doc in render(values)}
         self.assertEqual(set(data["Secret"]), {"yes", "NO"})
-        self.assertEqual(data["ConfigMap"], {"on": "a"})
+        self.assertEqual(data["ConfigMap"], {"on": "  a\nb\n"})
 
 
 if __name__ == "__main__":
