@@ -6,17 +6,17 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   {{- if .fullName }}
-  name: {{ .fullName }}
+  name: {{ include "generic.scalar" .fullName }}
   {{- else }}
-  name: "{{ $fullName }}-{{ .name | default "default" }}"
+  name: {{ include "generic.quoted" (list $fullName "-" (.name | default "default")) }}
   {{- end }}
   labels: {{ $labels | nindent 4 }}
   {{- with .annotations }}
-  annotations: {{ toYaml . | nindent 4 }}
+  annotations: {{ include "generic.yaml" . | nindent 4 }}
   {{- end }}
 spec:
   {{- if .ingressClassName }}
-  ingressClassName: {{ .ingressClassName }}
+  ingressClassName: {{ include "generic.scalar" .ingressClassName }}
   {{- end }}
   {{- if .tls }}
   tls:
@@ -25,7 +25,7 @@ spec:
         {{- range .hosts }}
         - {{ . | quote }}
         {{- end }}
-      secretName: {{ .secretName }}
+      secretName: {{ include "generic.scalar" .secretName }}
     {{- end }}
   {{- end }}
   rules:
@@ -34,17 +34,17 @@ spec:
       http:
         paths:
           {{- range .paths }}
-          - path: {{ .path | default "/" }}
-            pathType: {{ .pathType | default "Prefix" }}
+          - path: {{ include "generic.scalar" (.path | default "/") }}
+            pathType: {{ include "generic.scalar" (.pathType | default "Prefix") }}
             backend:
               service:
                 {{- if .fullServiceName }}
-                name: {{ .fullServiceName }}
+                name: {{ include "generic.scalar" .fullServiceName }}
                 {{- else }}
-                name: "{{ $fullName }}-{{ .serviceName | default "default" }}"
+                name: {{ include "generic.quoted" (list $fullName "-" (.serviceName | default "default")) }}
                 {{- end }}
                 port:
-                  number: {{ .servicePort }}
+                  number: {{ include "generic.scalar" .servicePort }}
           {{- end }}
     {{- end }}
 ---

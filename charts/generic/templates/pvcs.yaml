@@ -6,25 +6,25 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   {{- if .fullName }}
-  name: {{ .fullName }}
+  name: {{ include "generic.scalar" .fullName }}
   {{- else }}
-  name: "{{ $fullName }}-{{ .name | default "default" }}"
+  name: {{ include "generic.quoted" (list $fullName "-" (.name | default "default")) }}
   {{- end }}
   labels: {{ $labels | nindent 4 }}
   {{- with .annotations }}
-  annotations: {{ toYaml . | nindent 4 }}
+  annotations: {{ include "generic.yaml" . | nindent 4 }}
   {{- end }}
 spec:
   {{- if .className }}
-  storageClassName: {{ .className }}
+  storageClassName: {{ include "generic.scalar" .className }}
   {{- end }}
   accessModes:
   {{- range .accessModes }}
-    - {{ . }}
+    - {{ include "generic.scalar" . }}
   {{- end }}
   resources:
     requests:
-      storage: {{ .size }}
+      storage: {{ include "generic.scalar" .size }}
 ---
 {{- end }}
 {{- end }}

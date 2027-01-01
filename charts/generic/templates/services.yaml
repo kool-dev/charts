@@ -7,35 +7,35 @@ apiVersion: v1
 kind: Service
 metadata:
   {{- if $service.fullName }}
-  name: {{ $service.fullName }}
+  name: {{ include "generic.scalar" $service.fullName }}
   {{- else }}
-  name: "{{ $fullName }}-{{ $serviceName | default "default" }}"
+  name: {{ include "generic.quoted" (list $fullName "-" ($serviceName | default "default")) }}
   {{- end }}
   labels: {{ $labels | nindent 4 }}
   {{- with .annotations }}
-  annotations: {{ toYaml . | nindent 4 }}
+  annotations: {{ include "generic.yaml" . | nindent 4 }}
   {{- end }}
 spec:
-  type: {{ $service.type }}
+  type: {{ include "generic.scalar" $service.type }}
   {{- if hasKey $service "publishNotReadyAddresses" }}
-  publishNotReadyAddresses: {{ $service.publishNotReadyAddresses }}
+  publishNotReadyAddresses: {{ include "generic.scalar" $service.publishNotReadyAddresses }}
   {{- end }}
   {{- if $service.clusterIP }}
-  clusterIP: {{ $service.clusterIP }}
+  clusterIP: {{ include "generic.scalar" $service.clusterIP }}
   {{- end }}
   {{- if $service.externalName }}
-  externalName: {{ $service.externalName }}
+  externalName: {{ include "generic.scalar" $service.externalName }}
   {{- end }}
   {{- if $service.ports }}
   ports:
     {{- range $port := $service.ports }}
-    - port: {{ $port.port }}
-      targetPort: {{ $port.targetPort | default $port.port }}
+    - port: {{ include "generic.scalar" $port.port }}
+      targetPort: {{ include "generic.scalar" ($port.targetPort | default $port.port) }}
       {{- if $port.name }}
-      name: {{ $port.name }}
+      name: {{ include "generic.scalar" $port.name }}
       {{- end }}
       {{- if $port.protocol }}
-      protocol: {{ $port.protocol }}
+      protocol: {{ include "generic.scalar" $port.protocol }}
       {{- end }}
     {{- end }}
   {{- end }}

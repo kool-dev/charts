@@ -1,4 +1,5 @@
 """Offline manifest tests: only helm template is invoked, never a cluster."""
+import base64
 import copy
 import pathlib
 import shutil
@@ -141,7 +142,7 @@ class GenericSchedulingTest(unittest.TestCase):
             dependencies = []
             for alias in ("web", "horizon"):
                 shutil.copytree(CHART, parent / "charts" / alias)
-                dependencies.append({"name": "generic", "version": "1.10.0", "alias": alias})
+                dependencies.append({"name": "generic", "version": "1.10.1", "alias": alias})
             (parent / "Chart.yaml").write_text(yaml.safe_dump(
                 {"apiVersion": "v2", "name": "deploy", "version": "1.0.0", "dependencies": dependencies}))
             (parent / "values.yaml").write_text(yaml.safe_dump({
@@ -264,6 +265,89 @@ class GenericLifecycleTest(unittest.TestCase):
         for container in others:
             self.assertNotIn("lifecycle", container)
             self.assertNotIn("startupProbe", container)
+
+
+class GenericQuotingTest(unittest.TestCase):
+    """A value stays one value, whatever text it holds."""
+
+    TEXTS = ("a: b", "a#b", 'a "b" \\n', "{{ .Values }}", "{a: b}", "- a", "one\ntwo: 2", "one\n  two\n", "one\n---\ntwo: 2",
+             "one\u2028two: 2", "one\n\u2028          two: 2", "one\n\u2029          two: 2", "x" * 300)
+
+    def values(self, text="text"):
+        container = dict(copy.deepcopy(CONTAINER), env=[{"name": "A", "value": text}],
+                         image={"repository": "nginx", "tag": text})
+        return {
+            "containers": {"default": container},
+            "cronjobs": {"cron": dict(container, schedule="* * * * *", restartPolicy=text)},
+            "jobs": {"job": dict(container, hook=text)},
+            "configMaps": [{"name": "map", "data": {"key": text}, "files": {"file": text}}],
+            "secrets": [{"name": text, "data": {"KEY": text}}],
+            "storages": [{"name": "data", "accessModes": [text], "size": text, "className": text}],
+            "services": {"default": {"type": text, "ports": [{"port": text, "name": text}]}},
+            "ingresses": [{"name": "web", "hosts": [{"host": text, "paths": [
+                {"path": text, "fullServiceName": text, "servicePort": text}]}],
+                "tls": [{"secretName": text, "hosts": [text]}]}],
+        }
+
+    def test_text_stays_one_value(self):
+        expected = render(self.values())
+
+        def replaced(value, text):
+            if isinstance(value, dict):
+                return {key: replaced(item, text) for key, item in value.items()}
+            if isinstance(value, list):
+                return [replaced(item, text) for item in value]
+            if value == "dGV4dA==":
+                return base64.b64encode(text.encode()).decode()
+            return text + value[4:] if isinstance(value, str) and value.startswith("text") else (
+                value[:-4] + text if isinstance(value, str) and value.endswith(("-text", ":text")) else value)
+
+        for text in self.TEXTS:
+            with self.subTest(text=text[:40]):
+                documents = render(self.values(text))
+                wanted = replaced(expected, text)
+                # The "|" block of configMaps[].files ends with one line break.
+                for doc in documents + wanted:
+                    if doc["kind"] == "ConfigMap":
+                        doc["data"]["file"] = doc["data"]["file"].rstrip("\n")
+                self.assertEqual(documents, wanted)
+
+    def test_maps_printed_after_other_keys(self):
+        text = "one\n\u2028two: 2"
+        container = dict(CONTAINER, labels={"a": text, "b": "c"}, annotations={"a": text},
+                         restartPolicy="Never")
+        documents = render({
+            "rollme": True, "annotations": {"a": text, "b": "c"}, "containers": {"default": CONTAINER},
+            "jobs": {"job": container}, "cronjobs": {"cron": dict(container, schedule="@daily")},
+            "volumes": [{"name": "info", "downwardAPI": {"items": [{"path": text}]}}],
+        })
+        by_kind = {doc["kind"]: doc for doc in documents}
+        pod = by_kind["Deployment"]["spec"]["template"]
+        self.assertEqual((pod["metadata"]["annotations"]["a"], pod["metadata"]["annotations"]["b"]), (text, "c"))
+        self.assertEqual(pod["spec"]["volumes"], [{"name": "info", "downwardAPI": {"items": [{"path": text}]}}])
+        self.assertEqual(by_kind["Job"]["metadata"]["annotations"], {"a": text})
+        for kind in ("Job", "CronJob"):
+            self.assertEqual((by_kind[kind]["metadata"]["labels"]["a"], by_kind[kind]["metadata"]["labels"]["b"]), (text, "c"))
+
+    def test_values_keep_their_type(self):
+        values = self.values()
+        values.update(replicaCount="2", services={"default": {"type": "ClusterIP", "ports": [
+            {"port": "80", "targetPort": "http"}, {"port": 8080}]}})
+        values["storages"][0].update(size=5, className=" ebs ")
+        documents = render(values)
+        by_kind = {doc["kind"]: doc for doc in documents}
+        self.assertEqual(by_kind["Deployment"]["spec"]["replicas"], 2)
+        self.assertEqual(by_kind["Service"]["spec"]["ports"],
+                         [{"port": 80, "targetPort": "http"}, {"port": 8080, "targetPort": 8080}])
+        claim = by_kind["PersistentVolumeClaim"]["spec"]
+        self.assertEqual((claim["resources"]["requests"]["storage"], claim["storageClassName"]), (5, "ebs"))
+
+    def test_keys_keep_their_name(self):
+        values = {"containers": {"default": CONTAINER}, "secrets": [{"data": {"yes": "1", "NO": "2"}}],
+                  "configMaps": [{"data": {"on": "  a\nb\n"}}]}
+        data = {doc["kind"]: doc.get("data") for doc in render(values)}
+        self.assertEqual(set(data["Secret"]), {"yes", "NO"})
+        self.assertEqual(data["ConfigMap"], {"on": "  a\nb\n"})
 
 
 if __name__ == "__main__":

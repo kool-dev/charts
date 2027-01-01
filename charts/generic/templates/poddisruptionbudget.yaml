@@ -2,7 +2,7 @@
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: {{ include "generic.fullname" $ }}
+  name: {{ include "generic.scalar" (include "generic.fullname" $) }}
   labels: {{ include "generic.deploymentLabels" $ | nindent 4 }}
 spec:
   {{- if hasKey . "minAvailable" }}

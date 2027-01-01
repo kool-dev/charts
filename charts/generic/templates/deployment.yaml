@@ -2,20 +2,20 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ $fullName }}
+  name: {{ include "generic.scalar" $fullName }}
   labels: {{ include "generic.deploymentLabels" $ | nindent 4 }}
   {{- with .annotations }}
-  annotations: {{ toYaml . | nindent 4 }}
+  annotations: {{ include "generic.yaml" . | nindent 4 }}
   {{- end }}
 spec:
-  replicas: {{ .Values.replicaCount }}
+  replicas: {{ include "generic.scalar" .Values.replicaCount }}
   {{- if hasKey .Values "minReadySeconds" }}
-  minReadySeconds: {{ .Values.minReadySeconds }}
+  minReadySeconds: {{ include "generic.scalar" .Values.minReadySeconds }}
   {{- end }}
   selector:
     matchLabels: {{ include "generic.selectorLabels" . | nindent 6 }}
   {{- with .Values.strategy }}
-  strategy: {{ toYaml . | nindent 4 }}
+  strategy: {{ include "generic.yaml" . | nindent 4 }}
   {{- end }}
   template:
     metadata:
@@ -25,31 +25,31 @@ spec:
         rollme: {{ randAlphaNum 5 | quote }}
         {{- end }}
         {{- with .Values.annotations }}
-        {{ toYaml . | nindent 8 }}
+        {{ include "generic.yaml" . | nindent 8 }}
         {{- end }}
       {{- end }}
       labels: {{ include "generic.selectorLabels" . | nindent 8 }}
     spec:
       {{- if hasKey .Values "terminationGracePeriodSeconds" }}
-      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      terminationGracePeriodSeconds: {{ include "generic.scalar" .Values.terminationGracePeriodSeconds }}
       {{- end }}
       {{- if hasKey .Values "enableServiceLinks" }}
-      enableServiceLinks: {{ .Values.enableServiceLinks }}
+      enableServiceLinks: {{ include "generic.scalar" .Values.enableServiceLinks }}
       {{- end }}
       {{- with .Values.imagePullSecrets }}
-      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      imagePullSecrets: {{ include "generic.yaml" . | nindent 8 }}
       {{- end }}
-      serviceAccountName: {{ include "generic.serviceAccountName" . }}
+      serviceAccountName: {{ include "generic.scalar" (include "generic.serviceAccountName" .) }}
       {{- with .Values.securityContext }}
-      securityContext: {{ toYaml . | nindent 8 }}
+      securityContext: {{ include "generic.yaml" . | nindent 8 }}
       {{- end }}
       {{- if .Values.initContainers }}
       initContainers:
         {{- range $key, $value := .Values.initContainers }}
         {{- if or (not (hasKey $value "enabled")) ($value.enabled) }}
-        - name: {{ $key }}
-          image: "{{ $value.image.repository }}:{{ $value.image.tag }}"
-          imagePullPolicy: {{ $value.image.pullPolicy | default "Always" }}
+        - name: {{ include "generic.scalar" $key }}
+          image: {{ include "generic.quoted" (list $value.image.repository ":" $value.image.tag) }}
+          imagePullPolicy: {{ include "generic.scalar" ($value.image.pullPolicy | default "Always") }}
           {{- with $value.command }}
           command: {{ . | toJson }}
           {{- end }}
@@ -57,7 +57,7 @@ spec:
           args: {{ . | toJson }}
           {{- end }}
           {{- with $value.env }}
-          env: {{ toYaml . | nindent 12 }}
+          env: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
           {{- with $value.envFrom }}
           envFrom:
@@ -65,27 +65,27 @@ spec:
             {{- if $envFrom.secretRef }}
             - secretRef:
                 {{- if $envFrom.secretRef.fullName }}
-                name: {{ $envFrom.secretRef.fullName }}
+                name: {{ include "generic.scalar" $envFrom.secretRef.fullName }}
                 {{- else }}
-                name: "{{ $fullName }}-{{ $envFrom.secretRef.name }}"
+                name: {{ include "generic.quoted" (list $fullName "-" $envFrom.secretRef.name) }}
                 {{- end }}
             {{- else if $envFrom.configMapRef }}
             - configMapRef:
                 {{- if $envFrom.configMapRef.fullName }}
-                name: {{ $envFrom.configMapRef.fullName }}
+                name: {{ include "generic.scalar" $envFrom.configMapRef.fullName }}
                 {{- else }}
-                name: "{{ $fullName }}-{{ $envFrom.configMapRef.name }}"
+                name: {{ include "generic.quoted" (list $fullName "-" $envFrom.configMapRef.name) }}
                 {{- end }}
             {{- else }}
-            - {{ toYaml . | indent 14 }}
+            - {{ include "generic.yaml" . | indent 14 }}
             {{- end }}
             {{- end }}
           {{- end }}
           {{- with $value.volumeMounts }}
-          volumeMounts: {{ toYaml . | nindent 12 }}
+          volumeMounts: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
           {{- with $value.resources }}
-          resources: {{ toYaml . | nindent 12 }}
+          resources: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
         {{- end }}
         {{- end }}
@@ -93,29 +93,29 @@ spec:
       containers:
         {{- range $key, $value := .Values.containers }}
         {{- if or (not (hasKey $value "enabled")) ($value.enabled) }}
-        - name: {{ $key }}
-          image: "{{ $value.image.repository }}:{{ $value.image.tag }}"
-          imagePullPolicy: {{ $value.image.pullPolicy | default "Always" }}
+        - name: {{ include "generic.scalar" $key }}
+          image: {{ include "generic.quoted" (list $value.image.repository ":" $value.image.tag) }}
+          imagePullPolicy: {{ include "generic.scalar" ($value.image.pullPolicy | default "Always") }}
           {{- with $value.command }}
           command: {{ . | toJson }}
           {{- end }}
           {{- with $value.args }}
           args: {{ . | toJson }}
           {{- end }}
-          ports: {{ toYaml $value.ports | nindent 12 }}
-          livenessProbe: {{ toYaml $value.livenessProbe | nindent 12 }}
-          readinessProbe: {{ toYaml ($value.readinessProbe | default $value.livenessProbe) | nindent 12 }}
+          ports: {{ include "generic.yaml" $value.ports | nindent 12 }}
+          livenessProbe: {{ include "generic.yaml" $value.livenessProbe | nindent 12 }}
+          readinessProbe: {{ include "generic.yaml" ($value.readinessProbe | default $value.livenessProbe) | nindent 12 }}
           {{- with $value.startupProbe }}
-          startupProbe: {{ toYaml . | nindent 12 }}
+          startupProbe: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
           {{- with $value.lifecycle }}
-          lifecycle: {{ toYaml . | nindent 12 }}
+          lifecycle: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
           {{- with $value.securityContext }}
-          securityContext: {{ toYaml . | nindent 12 }}
+          securityContext: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
           {{- with $value.env }}
-          env: {{ toYaml . | nindent 12 }}
+          env: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
           {{- with $value.envFrom }}
           envFrom:
@@ -123,75 +123,75 @@ spec:
             {{- if $envFrom.secretRef }}
             - secretRef:
                 {{- if $envFrom.secretRef.fullName }}
-                name: {{ $envFrom.secretRef.fullName }}
+                name: {{ include "generic.scalar" $envFrom.secretRef.fullName }}
                 {{- else }}
-                name: "{{ $fullName }}-{{ $envFrom.secretRef.name }}"
+                name: {{ include "generic.quoted" (list $fullName "-" $envFrom.secretRef.name) }}
                 {{- end }}
             {{- else if $envFrom.configMapRef }}
             - configMapRef:
                 {{- if $envFrom.configMapRef.fullName }}
-                name: {{ $envFrom.configMapRef.fullName }}
+                name: {{ include "generic.scalar" $envFrom.configMapRef.fullName }}
                 {{- else }}
-                name: "{{ $fullName }}-{{ $envFrom.configMapRef.name }}"
+                name: {{ include "generic.quoted" (list $fullName "-" $envFrom.configMapRef.name) }}
                 {{- end }}
             {{- else }}
-            - {{ toYaml . | indent 14 }}
+            - {{ include "generic.yaml" . | indent 14 }}
             {{- end }}
             {{- end }}
           {{- end }}
           {{- with $value.volumeMounts }}
-          volumeMounts: {{ toYaml . | nindent 12 }}
+          volumeMounts: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
           {{- with $value.resources }}
-          resources: {{ toYaml . | nindent 12 }}
+          resources: {{ include "generic.yaml" . | nindent 12 }}
           {{- end }}
       {{- end }}
       {{- end }}
       {{- with .Values.volumes }}
       volumes:
         {{- range $volume := . }}
-        - name: {{ .name | default "default" }}
+        - name: {{ include "generic.scalar" (.name | default "default") }}
           {{- if $volume.configMap }}
           configMap:
             {{- if $volume.configMap.fullName }}
-            name: {{ $volume.configMap.fullName }}
+            name: {{ include "generic.scalar" $volume.configMap.fullName }}
             {{- else }}
-            name: "{{ $fullName }}-{{ $volume.configMap.name }}"
+            name: {{ include "generic.quoted" (list $fullName "-" $volume.configMap.name) }}
             {{- end }}
           {{- else if $volume.persistentVolumeClaim }}
           persistentVolumeClaim:
             {{- if $volume.persistentVolumeClaim.fullClaimName }}
-            claimName: {{ $volume.persistentVolumeClaim.fullClaimName }}
+            claimName: {{ include "generic.scalar" $volume.persistentVolumeClaim.fullClaimName }}
             {{- else }}
-            claimName: "{{ $fullName }}-{{ $volume.persistentVolumeClaim.claimName }}"
+            claimName: {{ include "generic.quoted" (list $fullName "-" $volume.persistentVolumeClaim.claimName) }}
             {{- end }}
           {{- else if $volume.secret }}
           secret:
             {{- if $volume.secret.fullSecretName }}
-            secretName: {{ $volume.secret.fullSecretName }}
+            secretName: {{ include "generic.scalar" $volume.secret.fullSecretName }}
             {{- else }}
-            secretName: "{{ $fullName }}-{{ $volume.secret.secretName }}"
+            secretName: {{ include "generic.quoted" (list $fullName "-" $volume.secret.secretName) }}
             {{- end }}
           {{- else if $volume.hostPath }}
-          hostPath: {{ toYaml .hostPath | nindent 12 }}
+          hostPath: {{ include "generic.yaml" .hostPath | nindent 12 }}
           {{- else }}
-{{ toYaml . | indent 10 }}
+{{ include "generic.yaml" . | indent 10 }}
           {{- end }}
         {{- end }}
       {{- end }}
       {{- with .Values.deployment.nodeSelector | default .Values.nodeSelector }}
-      nodeSelector: {{ toYaml . | nindent 8 }}
+      nodeSelector: {{ include "generic.yaml" . | nindent 8 }}
       {{- end }}
       {{- with .Values.deployment.affinity | default .Values.affinity }}
-      affinity: {{ toYaml . | nindent 8 }}
+      affinity: {{ include "generic.yaml" . | nindent 8 }}
       {{- end }}
       {{- with .Values.deployment.tolerations | default .Values.tolerations }}
-      tolerations: {{ toYaml . | nindent 8 }}
+      tolerations: {{ include "generic.yaml" . | nindent 8 }}
       {{- end }}
       {{- with .Values.spread }}
       {{- if ne .mode "off" }}
       topologySpreadConstraints:
-        - maxSkew: {{ .maxSkew | default 1 }}
+        - maxSkew: {{ include "generic.scalar" (.maxSkew | default 1) }}
           topologyKey: {{ .topologyKey | default "kubernetes.io/hostname" | quote }}
           whenUnsatisfiable: {{ eq .mode "required" | ternary "DoNotSchedule" "ScheduleAnyway" }}
           labelSelector:

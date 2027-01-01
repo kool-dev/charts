@@ -6,20 +6,20 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   {{- if .fullName }}
-  name: {{ .fullName }}
+  name: {{ include "generic.scalar" .fullName }}
   {{- else }}
-  name: "{{ $fullName }}-{{ .name | default "default" }}"
+  name: {{ include "generic.quoted" (list $fullName "-" (.name | default "default")) }}
   {{- end }}
   labels: {{ $labels | nindent 4 }}
   {{- with .annotations }}
-  annotations: {{ toYaml . | nindent 4 }}
+  annotations: {{ include "generic.yaml" . | nindent 4 }}
   {{- end }}
 data:
   {{- range $key, $value := .data }}
-  {{ $key }}: {{ $value }}
+  {{ $key | quote }}: {{ include "generic.scalar" $value }}
   {{- end }}
   {{- range $key, $value := .files }}
-  {{ $key }}: | {{ $value | nindent 4 }}
+  {{ $key | quote }}: {{ include "generic.block" $value }}
   {{- end }}
 ---
 {{- end }}
