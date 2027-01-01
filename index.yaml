@@ -39,6 +39,14 @@ entries:
     version: 1.0.0
   generic:
   - apiVersion: v2
+    created: "2027-01-01T17:49:33.677291621Z"
+    description: Generic Chart
+    digest: f7c9d5394f509bfd60afebc6071da1e156620f80441806103051ae2e6d1f31f7
+    name: generic
+    urls:
+    - https://github.com/kool-dev/charts/releases/download/generic-1.10.1/generic-1.10.1.tgz
+    version: 1.10.1
+  - apiVersion: v2
     created: "2026-11-12T14:24:06.161426801Z"
     description: Generic Chart
     digest: b115277a761ca16cd79c1f72f544041f75e55ce1ac5989ad356e4dd414781354
